@@ -30,7 +30,6 @@ async function pingDevice(device) {
       host: device.url,
       statusCode: null,
       ms,
-      error: error.name === "AbortError" ? "Request timeout" : error.message,
     };
   } finally {
     clearTimeout(timeout);
