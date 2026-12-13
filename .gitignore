@@ -5,9 +5,9 @@ node_modules/
 .env
 .env.*
 
-# Logs and runtime output
-logs/*
-!logs/.gitkeep
+# Keep daily logs in git, ignore runtime state and backups
+logs/device-status.json
+logs/*.corrupt
 
 # Debug logs
 npm-debug.log*
