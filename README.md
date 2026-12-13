@@ -1,73 +1,100 @@
 # Ping Logger CLI
 
-A lightweight Node.js command-line application that monitors the availability of configured devices and URLs by sending HTTP requests and recording their response status and response time.
+A small Node.js command-line tool that checks a list of URLs, records each HTTP status code and response time in a daily JSON log, and warns when a device fails repeatedly.
 
-## Overview
+## Features
 
-Ping Logger CLI is designed to provide a simple way to monitor multiple devices or web services. It collects health-check results and stores them in timestamped JSON log files for historical tracking and troubleshooting.
+- Reads devices from `config/devices.json` and skips invalid entries
+- Checks all devices concurrently, with a 5-second timeout per request
+- Appends results to `logs/YYYY-MM-DD.json`
+- Warns when a device fails 3 or more consecutive checks
 
-## Planned Features
+## Requirements
 
-- Read device URLs from a JSON configuration file.
-- Check multiple devices using HTTP requests.
-- Measure individual request response times.
-- Handle request timeouts and connection failures.
-- Record HTTP status codes and response times.
-- Generate daily JSON log files.
-- Track consecutive device failures.
+- Node.js 18 or newer
+- npm
+
+## Getting Started
+
+```bash
+git clone https://github.com/ihsiam/Ping_Logger_CLI.git
+cd Ping_Logger_CLI
+npm install
+npm start
+```
+
+## Configuration
+
+Edit `config/devices.json`. Each device needs a `name` and an `http` or `https` URL:
+
+```json
+[
+  { "name": "GitHub", "url": "https://github.com" },
+  { "name": "Connection Failure", "url": "http://127.0.0.1:9999" }
+]
+```
+
+## Example Output
+
+Terminal output from the third consecutive run:
+
+```text
+Logs saved successfully: 2026-12-13.json
+WARNING: https://httpbin.org/status/404 has failed 3 consecutive checks!
+WARNING: https://httpbin.org/status/500 has failed 3 consecutive checks!
+WARNING: https://httpbin.org/delay/10 has failed 3 consecutive checks!
+WARNING: https://this-domain-should-not-exist-123456789.com has failed 3 consecutive checks!
+WARNING: http://127.0.0.1:9999 has failed 3 consecutive checks!
+```
+
+Entries from `logs/2026-12-13.json`:
+
+```json
+[
+  { "host": "https://github.com", "statusCode": 200, "ms": 288 },
+  { "host": "https://httpbin.org/status/500", "statusCode": 500, "ms": 1579 },
+  { "host": "https://httpbin.org/delay/10", "statusCode": null, "ms": 5002 }
+]
+```
+
+`statusCode` is `null` when no response was received, for example on a timeout, DNS failure or refused connection.
+
+## Failure Tracking
+
+A check succeeds when the status code is from 200 to 399. Failure counts are kept per URL in `logs/device-status.json` (not committed) and reset to 0 after a success.
+
+## Manual Test Checklist
+
+| Scenario                          | Expected result                                  |
+| --------------------------------- | ------------------------------------------------ |
+| Reachable URL                     | Logged with status 200                           |
+| HTTP 404 or 500                   | Logged with that status and counted as a failure |
+| Request longer than 5 seconds     | Logged with `statusCode: null`                   |
+| Same device fails 3 runs in a row | Warning printed                                  |
+| Malformed URL in config           | Device skipped with a message                    |
+| Invalid JSON in config            | Error message and exit code 1                    |
 
 ## Project Structure
 
 ```text
 Ping_Logger_CLI/
+├── config/devices.json
+├── logs/
 ├── src/
 │   ├── index.js
-│   ├── services/
-│   └── utils/
-├── config/
-│   └── devices.json
-├── logs/
-├── .gitignore
+│   └── services/
 ├── package.json
-├── package-lock.json
 └── README.md
 ```
 
-## Requirements
+## Self-Evaluation — Ping Logger CLI
 
-- Node.js
-- npm
+| Dimension                                | Score (1–4) | Evidence                                                                                                               |
+| ---------------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------- |
+| D1 Functionality                         | 3           | [Committed log](logs/2026-12-13.json), [failure tracking](src/services/failureTrackingService.js)                      |
+| D2 Code Quality & Architecture           | 3           | [Service modules](src/services)                                                                                        |
+| D3 Validation, Security & Error Handling | 3           | [Config validation](src/services/deviceConfigService.js), [timeouts](src/services/pingService.js)                      |
+| D4 Developer Experience                  | 3           | [Getting Started](#getting-started), [`engines`](package.json)                                                         |
+| D5 Testing & Observability               | 3           | [Example output](#example-output), [merged PRs](https://github.com/ihsiam/Ping_Logger_CLI/pulls?q=is%3Apr+is%3Amerged) |
 
-## Getting Started
-
-Clone the repository:
-
-```bash
-git clone https://github.com/ihsiam/Ping_Logger_CLI.git
-```
-
-Navigate to the project directory:
-
-```bash
-cd Ping_Logger_CLI
-```
-
-Install dependencies:
-
-```bash
-npm install
-```
-
-## Usage
-
-Usage instructions will be added as the application functionality is implemented.
-
-## Logging
-
-The application will generate daily JSON log files inside the `logs/` directory.
-
-Each polling result will contain:
-
-- `host`: Device URL or hostname.
-- `statusCode`: HTTP response status code.
-- `ms`: Request duration in milliseconds.
+**Total:** 15/20 (ship bar: 15, with no dimension below 3)
