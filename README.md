@@ -23,6 +23,14 @@ npm install
 npm start
 ```
 
+## Testing
+
+```bash
+npm test
+```
+
+Runs a smoke test against a local server, covering successful (200), server error (500) and refused connection cases.
+
 ## Configuration
 
 Edit `config/devices.json`. Each device needs a `name` and an `http` or `https` URL:
@@ -83,18 +91,24 @@ Ping_Logger_CLI/
 ├── src/
 │   ├── index.js
 │   └── services/
+├── test/
+│   ├── smoke.js
+│   └── test.json
 ├── package.json
 └── README.md
 ```
 
 ## Self-Evaluation — Ping Logger CLI
 
-| Dimension                                | Score (1–4) | Evidence                                                                                                               |
-| ---------------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------- |
-| D1 Functionality                         | 3           | [Committed log](logs/2026-12-13.json), [failure tracking](src/services/failureTrackingService.js)                      |
-| D2 Code Quality & Architecture           | 3           | [Service modules](src/services)                                                                                        |
-| D3 Validation, Security & Error Handling | 3           | [Config validation](src/services/deviceConfigService.js), [timeouts](src/services/pingService.js)                      |
-| D4 Developer Experience                  | 3           | [Getting Started](#getting-started), [`engines`](package.json)                                                         |
-| D5 Testing & Observability               | 3           | [Example output](#example-output), [merged PRs](https://github.com/ihsiam/Ping_Logger_CLI/pulls?q=is%3Apr+is%3Amerged) |
+| Dimension                                | Score (1–4) | Evidence                                                                                                                                            |
+| ---------------------------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1 Functionality                         | 3           | [Committed log](logs/2026-12-13.json), [failure tracking](src/services/failureTrackingService.js)                                                   |
+| D2 Code Quality & Architecture           | 3           | [Service modules](src/services)                                                                                                                     |
+| D3 Validation, Security & Error Handling | 3           | [Config validation](src/services/deviceConfigService.js), [timeouts](src/services/pingService.js)                                                   |
+| D4 Developer Experience                  | 4           | [Getting Started](#getting-started), [`engines`](package.json)                                                                                      |
+| D5 Testing & Observability               | 4           | [Smoke test](test/smoke.js), [example output](#example-output), [merged PRs](https://github.com/ihsiam/Ping_Logger_CLI/pulls?q=is%3Apr+is%3Amerged) |
 
-**Total:** 15/20 (ship bar: 15, with no dimension below 3)
+**Total:** 17/20 (ship bar: 15, with no dimension below 3)
+
+Reviewed by: self
+Date: 2026-12-13
