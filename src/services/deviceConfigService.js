@@ -41,6 +41,8 @@ function loadDevices() {
     try {
       const url = new URL(device.url);
 
+      console.log(url);
+
       if (!["http:", "https:"].includes(url.protocol)) {
         throw new Error("Unsupported URL protocol.");
       }
