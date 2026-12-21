@@ -1,12 +1,12 @@
 # Ping Logger CLI
 
-A small Node.js command-line tool that checks a list of URLs, records each HTTP status code and response time in a daily JSON log, and warns when a device fails repeatedly.
+A small Node.js command-line tool that checks a list of URLs, records each HTTP status code and response time in a daily JSON Lines log, and warns when a device fails repeatedly.
 
 ## Features
 
 - Reads devices from `config/devices.json` and skips invalid entries
 - Checks all devices concurrently, with a 5-second timeout per request
-- Appends results to `logs/YYYY-MM-DD.json`
+- Appends one JSON object per line to `logs/YYYY-MM-DD.jsonl`
 - Warns when a device fails 3 or more consecutive checks
 
 ## Requirements
@@ -29,7 +29,7 @@ npm start
 npm test
 ```
 
-Runs a smoke test against a local server, covering successful (200), server error (500) and refused connection cases.
+Runs a smoke test against a local server, covering successful (200), server error (500), and refused connection cases.
 
 ## Configuration
 
@@ -47,7 +47,7 @@ Edit `config/devices.json`. Each device needs a `name` and an `http` or `https` 
 Terminal output from the third consecutive run:
 
 ```text
-Logs saved successfully: 2026-12-13.json
+Logs saved successfully: 2026-12-21.jsonl
 WARNING: https://httpbin.org/status/404 has failed 3 consecutive checks!
 WARNING: https://httpbin.org/status/500 has failed 3 consecutive checks!
 WARNING: https://httpbin.org/delay/10 has failed 3 consecutive checks!
@@ -55,21 +55,19 @@ WARNING: https://this-domain-should-not-exist-123456789.com has failed 3 consecu
 WARNING: http://127.0.0.1:9999 has failed 3 consecutive checks!
 ```
 
-Entries from `logs/2026-12-13.json`:
+Each line in `logs/YYYY-MM-DD.jsonl` is an independent entry:
 
-```json
-[
-  { "host": "https://github.com", "statusCode": 200, "ms": 288 },
-  { "host": "https://httpbin.org/status/500", "statusCode": 500, "ms": 1579 },
-  { "host": "https://httpbin.org/delay/10", "statusCode": null, "ms": 5002 }
-]
+```jsonl
+{"host":"https://github.com","statusCode":200,"ms":288}
+{"host":"https://httpbin.org/status/500","statusCode":500,"ms":1579}
+{"host":"https://httpbin.org/delay/10","statusCode":null,"ms":5002}
 ```
 
 `statusCode` is `null` when no response was received, for example on a timeout, DNS failure or refused connection.
 
 ## Failure Tracking
 
-A check succeeds when the status code is from 200 to 399. Failure counts are kept per URL in `logs/device-status.json` (not committed) and reset to 0 after a success.
+A check succeeds when the status code is from 200 to 399. Failure counts are kept per URL in `logs/device-status.json` (not committed) and reset to 0 after a success. Missing, empty, malformed, or unreadable state is reported as a warning and treated as an empty state. State updates use a same-directory temporary file and rename.
 
 ## Manual Test Checklist
 
