@@ -3,7 +3,7 @@ const path = require("path");
 
 const logDirectory = path.join(__dirname, "../../logs");
 
-// Generate file name
+// Generate daily JSON Lines file name
 function getLogFileName() {
   const date = new Date();
 
@@ -11,29 +11,22 @@ function getLogFileName() {
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
 
-  return `${year}-${month}-${day}.json`;
+  return `${year}-${month}-${day}.jsonl`;
 }
 
-// Save results in JSON file
-async function saveLogs(results) {
-  const fileName = getLogFileName();
-  const filePath = path.join(logDirectory, fileName);
-
+// Append results as JSON Lines
+async function saveLogs(
+  results,
+  filePath = path.join(logDirectory, getLogFileName()),
+) {
+  const fileName = path.basename(filePath);
   try {
-    let existingLogs = [];
-
-    try {
-      const fileData = await fs.readFile(filePath, "utf8");
-      existingLogs = JSON.parse(fileData);
-    } catch (error) {
-      if (error.code !== "ENOENT") {
-        throw error;
-      }
+    const logContent = results
+      .map((result) => JSON.stringify(result))
+      .join("\n");
+    if (logContent) {
+      await fs.appendFile(filePath, `${logContent}\n`, "utf8");
     }
-
-    const updatedLogs = [...existingLogs, ...results];
-
-    await fs.writeFile(filePath, JSON.stringify(updatedLogs, null, 2), "utf8");
 
     console.log(`Logs saved successfully: ${fileName}`);
   } catch (error) {

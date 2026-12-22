@@ -8,8 +8,8 @@ async function main() {
     const devices = loadDevices();
     const results = await pingDevices(devices);
 
-    await saveLogs(results);
     await trackFailures(results);
+    await saveLogs(results);
   } catch (error) {
     console.log(error.message);
     process.exitCode = 1;
