@@ -29,7 +29,7 @@ npm start
 npm test
 ```
 
-Runs a smoke test against a local server, covering successful (200), server error (500), and refused connection cases.
+Runs the local-server smoke test in `test/smoke.js` for successful (200), server error (500), and refused connection cases, plus persistence checks in `test/persistence.js`. The persistence checks verify that failure tracking recovers from empty or malformed state files and that log entries are appended without removing existing entries.
 
 ## Configuration
 
@@ -69,6 +69,8 @@ Each line in `logs/YYYY-MM-DD.jsonl` is an independent entry:
 
 A check succeeds when the status code is from 200 to 399. Failure counts are kept per URL in `logs/device-status.json` (not committed) and reset to 0 after a success. Missing, empty, malformed, or unreadable state is reported as a warning and treated as an empty state. State updates use a same-directory temporary file and rename.
 
+Atomic replacement prevents a partially written state file, but concurrent runs are not locked. If two runs read the same state before either saves, the later save can overwrite the earlier one and lose failure-count updates. Avoid running multiple instances at the same time if accurate counts are required.
+
 ## Manual Test Checklist
 
 | Scenario                          | Expected result                                  |
@@ -90,6 +92,7 @@ Ping_Logger_CLI/
 │   ├── index.js
 │   └── services/
 ├── test/
+│   ├── persistence.js
 │   ├── smoke.js
 │   └── test.json
 ├── package.json

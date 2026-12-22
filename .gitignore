@@ -8,6 +8,7 @@ node_modules/
 # Keep daily logs in git, ignore runtime state and backups
 logs/device-status.json
 logs/*.corrupt
+logs/*.tmp
 
 # Debug logs
 npm-debug.log*
