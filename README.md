@@ -1,50 +1,57 @@
 # Ping Logger CLI
 
-A small Node.js command-line tool that checks a list of URLs, records each HTTP status code and response time in a daily JSON Lines log, and warns when a device fails repeatedly.
-
-## Features
-
-- Reads devices from `config/devices.json` and skips invalid entries
-- Checks all devices concurrently, with a 5-second timeout per request
-- Appends one JSON object per line to `logs/YYYY-MM-DD.jsonl`
-- Warns when a device fails 3 or more consecutive checks
+Ping Logger CLI checks a configured list of HTTP and HTTPS endpoints, records their response status and duration, and tracks consecutive failures.
 
 ## Requirements
 
 - Node.js 18 or newer
 - npm
 
-## Getting Started
+## Install and run
+
+Run these commands from the project directory:
 
 ```bash
-git clone https://github.com/ihsiam/Ping_Logger_CLI.git
-cd Ping_Logger_CLI
 npm install
 npm start
 ```
 
-## Testing
+The CLI reads devices from `config/devices.json`. For each device, it makes an HTTP request, then:
 
-```bash
-npm test
-```
+- Appends a JSON Lines entry to `logs/YYYY-MM-DD.jsonl`.
+- Updates consecutive failure counts in `logs/device-status.json`.
+- Prints a success message to stdout. Warnings and errors are printed to stderr.
 
-Runs the local-server smoke test in `test/smoke.js` for successful (200), server error (500), and refused connection cases, plus persistence checks in `test/persistence.js`. The persistence checks verify that failure tracking recovers from empty or malformed state files and that log entries are appended without removing existing entries.
+## Device configuration
 
-## Configuration
-
-Edit `config/devices.json`. Each device needs a `name` and an `http` or `https` URL:
+Each entry in `config/devices.json` must have a non-empty `name` and an HTTP or HTTPS `url`:
 
 ```json
 [
   { "name": "GitHub", "url": "https://github.com" },
-  { "name": "Connection Failure", "url": "http://127.0.0.1:9999" }
+  { "name": "Local service", "url": "http://127.0.0.1:8080/health" }
 ]
 ```
 
-## Example Output
+Invalid entries are skipped with a message on stderr. A missing configuration file or invalid JSON stops the run with an error.
 
-Terminal output from the third consecutive run:
+## Settings and output
+
+Default paths and settings are defined in [`src/config.ts`](src/config.ts). Edit that file to change them:
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `configPath` | `config/devices.json` | Device list |
+| `REQUEST_TIMEOUT` | `5000` ms | Maximum time to wait for each request |
+| `FAILURE_THRESHOLD` | `3` | Consecutive failures before warning |
+| `statusFilePath` | `logs/device-status.json` | Persisted failure counts |
+| `logDirectory` | `logs/` | Daily JSON Lines logs |
+
+Paths are based on the working directory from which the CLI is run; run it from the project directory to use the defaults.
+
+## Example output after three consecutive runs
+
+On the third run, each device that has failed all three checks produces a warning. The log confirmation is written to stdout; warnings are written to stderr. A terminal that displays both streams may show output like this:
 
 ```text
 Logs saved successfully: 2026-12-21.jsonl
@@ -55,61 +62,51 @@ WARNING: https://this-domain-should-not-exist-123456789.com has failed 3 consecu
 WARNING: http://127.0.0.1:9999 has failed 3 consecutive checks!
 ```
 
-Each line in `logs/YYYY-MM-DD.jsonl` is an independent entry:
+Each log line is a JSON object with the endpoint (`host`), HTTP status (`statusCode`), and duration in milliseconds (`ms`):
 
 ```jsonl
 {"host":"https://github.com","statusCode":200,"ms":288}
-{"host":"https://httpbin.org/status/500","statusCode":500,"ms":1579}
-{"host":"https://httpbin.org/delay/10","statusCode":null,"ms":5002}
+{"host":"https://example.invalid","statusCode":null,"ms":5001}
 ```
 
-`statusCode` is `null` when no response was received, for example on a timeout, DNS failure or refused connection.
+`statusCode` is `null` when no response is received, including a timeout or connection failure. HTTP statuses from 200 through 399 count as success; other statuses count as failures.
 
-## Failure Tracking
+Failure counts are stored per URL. A successful check resets that URL's count to zero. Missing, malformed, or unreadable status data is reported as a warning and treated as empty state. State updates use an atomic file replacement, but simultaneous CLI runs are not locked and can overwrite one another's updates.
 
-A check succeeds when the status code is from 200 to 399. Failure counts are kept per URL in `logs/device-status.json` (not committed) and reset to 0 after a success. Missing, empty, malformed, or unreadable state is reported as a warning and treated as an empty state. State updates use a same-directory temporary file and rename.
+## Development
 
-Atomic replacement prevents a partially written state file, but concurrent runs are not locked. If two runs read the same state before either saves, the later save can overwrite the earlier one and lose failure-count updates. Avoid running multiple instances at the same time if accurate counts are required.
+```bash
+npm test
+npm run check
+npm run build
+```
 
-## Manual Test Checklist
+- `npm test` runs a local HTTP-server smoke test, isolated persistence tests, and device configuration tests.
+- `npm run check` type-checks the project without emitting files.
+- `npm run build` compiles TypeScript into `dist/`.
 
-| Scenario                          | Expected result                                  |
-| --------------------------------- | ------------------------------------------------ |
-| Reachable URL                     | Logged with status 200                           |
-| HTTP 404 or 500                   | Logged with that status and counted as a failure |
-| Request longer than 5 seconds     | Logged with `statusCode: null`                   |
-| Same device fails 3 runs in a row | Warning printed                                  |
-| Malformed URL in config           | Device skipped with a message                    |
-| Invalid JSON in config            | Error message and exit code 1                    |
+Tests use temporary files/directories and do not write to the project's device configuration, status file, or log directory.
 
-## Project Structure
+## Project structure
 
 ```text
-Ping_Logger_CLI/
-├── config/devices.json
-├── logs/
-├── src/
-│   ├── index.js
-│   └── services/
-├── test/
-│   ├── persistence.js
-│   ├── smoke.js
-│   └── test.json
-├── package.json
-└── README.md
+config/
+  devices.json
+src/
+  config.ts
+  index.ts
+  schemas.ts
+  services/
+    deviceConfigService.ts
+    failureTrackingService.ts
+    logService.ts
+    pingService.ts
+test/
+  deviceConfig.ts
+  persistence.ts
+  smoke.ts
+  test.json
+logs/
+package.json
+tsconfig.json
 ```
-
-## Self-Evaluation — Ping Logger CLI
-
-| Dimension                                | Score (1–4) | Evidence                                                                                                                                            |
-| ---------------------------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| D1 Functionality                         | 3           | [Committed log](logs/2026-12-13.json), [failure tracking](src/services/failureTrackingService.js)                                                   |
-| D2 Code Quality & Architecture           | 3           | [Service modules](src/services)                                                                                                                     |
-| D3 Validation, Security & Error Handling | 3           | [Config validation](src/services/deviceConfigService.js), [timeouts](src/services/pingService.js)                                                   |
-| D4 Developer Experience                  | 4           | [Getting Started](#getting-started), [`engines`](package.json)                                                                                      |
-| D5 Testing & Observability               | 4           | [Smoke test](test/smoke.js), [example output](#example-output), [merged PRs](https://github.com/ihsiam/Ping_Logger_CLI/pulls?q=is%3Apr+is%3Amerged) |
-
-**Total:** 17/20 (ship bar: 15, with no dimension below 3)
-
-Reviewed by: self
-Date: 2026-12-13

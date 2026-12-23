@@ -1,13 +1,15 @@
-const REQUEST_TIMEOUT = 5000;
+import type { Device, LogEntry } from "../schemas";
 
-// Ping a single device
-async function pingDevice(device) {
+async function pingDevice(
+  device: Device,
+  requestTimeout: number,
+): Promise<LogEntry> {
   const startTime = Date.now();
   const controller = new AbortController();
 
   const timeout = setTimeout(() => {
     controller.abort();
-  }, REQUEST_TIMEOUT);
+  }, requestTimeout);
 
   try {
     const response = await fetch(device.url, {
@@ -22,7 +24,7 @@ async function pingDevice(device) {
       statusCode: response.status,
       ms,
     };
-  } catch (error) {
+  } catch {
     const endTime = Date.now();
     const ms = endTime - startTime;
 
@@ -36,13 +38,11 @@ async function pingDevice(device) {
   }
 }
 
-// Ping all devices concurrently
-async function pingDevices(devices) {
-  const results = await Promise.all(
-    devices.map((device) => pingDevice(device)),
+export default async function pingDevices(
+  devices: readonly Device[],
+  requestTimeout: number,
+): Promise<LogEntry[]> {
+  return Promise.all(
+    devices.map((device) => pingDevice(device, requestTimeout)),
   );
-
-  return results;
 }
-
-module.exports = pingDevices;
