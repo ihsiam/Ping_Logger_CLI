@@ -1,5 +1,6 @@
 [
   { "name": "Healthy", "url": "http://127.0.0.1:3999/ok" },
   { "name": "Server error", "url": "http://127.0.0.1:3999/error" },
-  { "name": "Connection failure", "url": "http://127.0.0.1:9999" }
+  { "name": "Connection failure", "url": "http://127.0.0.1:9999" },
+  { "name": "Request timeout", "url": "http://127.0.0.1:3999/slow" }
 ]
