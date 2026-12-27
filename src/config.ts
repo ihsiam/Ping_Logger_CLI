@@ -77,9 +77,8 @@ export function createConfig(environment: NodeJS.ProcessEnv = process.env) {
     const details = result.error.issues
       .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
       .join("\n");
-    throw new Error(`Invalid environment configuration:\n${details}`, {
-      cause: result.error,
-    });
+    console.error(`Invalid environment configuration:\n${details}`);
+    process.exit(1);
   }
 
   return {

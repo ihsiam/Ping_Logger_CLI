@@ -37,7 +37,7 @@ that file. Relative paths are resolved from the current working directory.
 | `LOG_DIRECTORY` | `logs` | Directory for daily JSON Lines logs. |
 
 Path variables cannot be empty or whitespace-only. Invalid environment values
-stop the run with a configuration error.
+are printed as a configuration error and stop the application with exit code 1.
 
 ## Device configuration
 
