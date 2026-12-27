@@ -4,6 +4,7 @@ import { z } from "zod";
 
 const positiveNumberPattern = /^(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
 const positiveIntegerPattern = /^\d+$/;
+const maxRequestTimeout = 2_147_483_647;
 
 const environmentSchema = z.object({
   REQUEST_TIMEOUT: z
@@ -15,7 +16,14 @@ const environmentSchema = z.object({
     )
     .transform(Number)
     .pipe(
-      z.number().finite().positive("REQUEST_TIMEOUT must be greater than 0."),
+      z
+        .number()
+        .finite()
+        .positive("REQUEST_TIMEOUT must be greater than 0.")
+        .max(
+          maxRequestTimeout,
+          `REQUEST_TIMEOUT must not exceed ${maxRequestTimeout} milliseconds.`,
+        ),
     ),
   FAILURE_THRESHOLD: z
     .string()
@@ -30,7 +38,11 @@ const environmentSchema = z.object({
         .number()
         .finite()
         .int()
-        .positive("FAILURE_THRESHOLD must be a positive integer."),
+        .positive("FAILURE_THRESHOLD must be a positive integer.")
+        .max(
+          Number.MAX_SAFE_INTEGER,
+          "FAILURE_THRESHOLD must be a safe integer.",
+        ),
     ),
   CONFIG_PATH: z
     .string()

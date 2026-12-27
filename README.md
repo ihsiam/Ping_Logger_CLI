@@ -1,30 +1,48 @@
 # Ping Logger CLI
 
-Ping Logger CLI checks a configured list of HTTP and HTTPS endpoints, records their response status and duration, and tracks consecutive failures.
+Ping Logger CLI performs one monitoring pass over a configured list of HTTP and
+HTTPS endpoints. It records each response and its duration, keeps consecutive
+failure counts between runs, and reports when a device reaches the configured
+failure threshold.
 
-## Requirements
+## Prerequisites
 
-- Node.js 18 or newer
-- npm
+- Node.js 18 or newer (the application uses Node's built-in `fetch`).
+- npm, normally included with Node.js.
 
 ## Installation
 
-Run these commands from the project directory:
+From the project directory:
 
 ```bash
 npm ci
 cp .env.example .env
 ```
 
-The CLI reads devices from `config/devices.json` by default. For each device, it makes an HTTP request, then:
+Edit `.env` if you want to change the defaults. The real `.env` file is ignored
+by Git. The default device list is `config/devices.json`.
 
-- Appends a JSON Lines entry to `logs/YYYY-MM-DD.jsonl`.
-- Updates consecutive failure counts in `logs/device-status.json`.
-- Prints a success message to stdout. Warnings and errors are printed to stderr.
+## Environment configuration
+
+An optional `.env` file in the current working directory is loaded at startup.
+Variables already set in the process environment take precedence over values in
+that file. Relative paths are resolved from the current working directory.
+
+| Variable | Default | Purpose and validation |
+| --- | --- | --- |
+| `REQUEST_TIMEOUT` | `5000` | Maximum wait for each endpoint's response headers, in milliseconds. Must be greater than zero and no greater than `2147483647` (Node.js timer limit). |
+| `FAILURE_THRESHOLD` | `3` | Consecutive failed checks before a warning is printed. Must be a positive safe integer. |
+| `CONFIG_PATH` | `config/devices.json` | Path to the JSON device list. |
+| `STATUS_FILE_PATH` | `logs/device-status.json` | Path to persisted consecutive-failure counts. |
+| `LOG_DIRECTORY` | `logs` | Directory for daily JSON Lines logs. |
+
+Path variables cannot be empty or whitespace-only. Invalid environment values
+stop the run with a configuration error.
 
 ## Device configuration
 
-Each entry in `config/devices.json` must have a non-empty `name` and an HTTP or HTTPS `url`:
+The configured JSON file must contain a non-empty array. Each device must have
+exactly these fields:
 
 ```json
 [
@@ -33,100 +51,99 @@ Each entry in `config/devices.json` must have a non-empty `name` and an HTTP or 
 ]
 ```
 
-Invalid entries are skipped with a message on stderr. A missing configuration file or invalid JSON stops the run with an error.
+`name` must be a non-empty string. `url` must be a valid HTTP or HTTPS URL.
+Invalid entries are reported and skipped; if no valid devices remain, the run
+stops with an error. A missing file, invalid JSON, or a top-level value other
+than a non-empty array also stops the run. Extra device fields are rejected.
 
-## Environment configuration
+## Monitoring behavior
 
-Configuration is read from the environment; an optional `.env` file in the working directory is loaded automatically. Environment variables take precedence over these defaults:
+The CLI sends one GET request per device, concurrently. The request timeout
+aborts requests that do not receive response headers in time. Redirects are
+not followed: the status from the configured endpoint's original response is
+recorded. Any HTTP status from 200 through 399 is considered up; all other
+HTTP statuses and requests that receive no response are considered failures.
 
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `REQUEST_TIMEOUT` | `5000` | Maximum time to wait for each request, in milliseconds; must be positive |
-| `FAILURE_THRESHOLD` | `3` | Consecutive failures before warning; must be a positive integer |
-| `CONFIG_PATH` | `config/devices.json` | Device list path |
-| `STATUS_FILE_PATH` | `logs/device-status.json` | Persisted failure counts path |
-| `LOG_DIRECTORY` | `logs` | Directory for daily JSON Lines logs |
+Requests without an HTTP response have a `null` status and an `error` value.
+Timeouts are recorded as `timeout`; when available, underlying network error
+codes such as `ECONNREFUSED` and `ENOTFOUND` are recorded. Other fetch failures
+are recorded as `network_error`. Response bodies are canceled after response
+headers are captured.
 
-Path values must not be empty or whitespace-only. Relative paths are resolved from the working directory. Invalid values stop startup with an actionable configuration error. Copy `.env.example` to `.env` and edit the values there, or set variables in the shell. The real `.env` file is excluded from Git.
+## Logging
 
-## Example output after three consecutive runs
+Logs are appended to one file per local calendar day in `LOG_DIRECTORY`, named
+`YYYY-MM-DD.jsonl`. Every line is a JSON object. New entries contain:
 
-On the third run, each device that has failed all three checks produces a warning. The log confirmation is written to stdout; warnings are written to stderr. A terminal that displays both streams may show output like this:
+| Field | Meaning |
+| --- | --- |
+| `host` | Configured endpoint URL. |
+| `name` | Configured device name. |
+| `statusCode` | HTTP status, or `null` when no response was received. |
+| `ms` | Elapsed request time in milliseconds. |
+| `timestamp` | Check start time in ISO 8601 UTC format. |
+| `error` | Failure reason, present only when no HTTP response was received. |
 
-```text
-Logs saved successfully: 2026-12-21.jsonl
-WARNING: https://httpbin.org/status/404 has failed 3 consecutive checks!
-WARNING: https://httpbin.org/status/500 has failed 3 consecutive checks!
-WARNING: https://httpbin.org/delay/10 has failed 3 consecutive checks!
-WARNING: https://this-domain-should-not-exist-123456789.com has failed 3 consecutive checks!
-WARNING: http://127.0.0.1:9999 has failed 3 consecutive checks!
-```
+Older log entries without `name` or `timestamp` remain compatible. A successful
+log write prints the destination file name; logging errors are reported and
+cause the run to exit unsuccessfully.
 
-Each log line is a JSON object with the endpoint URL (`host`), configured device name (`name`), HTTP status (`statusCode`), duration in milliseconds (`ms`), and the check start time (`timestamp`):
+## State management
 
-```jsonl
-{"host":"https://github.com","name":"GitHub","statusCode":200,"ms":288,"timestamp":"2026-12-21T12:00:00.000Z"}
-{"host":"https://example.invalid","name":"Unavailable service","statusCode":null,"ms":5001,"timestamp":"2026-12-21T12:00:05.000Z","error":"timeout"}
-```
+`STATUS_FILE_PATH` stores a JSON object mapping each endpoint URL to its
+consecutive failure count. A successful status resets that endpoint's count to
+zero. Missing state starts empty. Empty, malformed, unreadable, or
+schema-invalid state is reported as a warning and treated as empty state;
+failure counts must be non-negative integers.
 
-`statusCode` is `null` when no HTTP response is received. Those entries include an `error` value such as `timeout`, `ECONNREFUSED`, `ENOTFOUND`, or `network_error`; HTTP responses do not include an error value. Requests do not follow redirects, so the configured URL's original 3xx response is recorded. HTTP statuses from 200 through 399 count as success; other statuses count as failures. Historical log lines without `name` or `timestamp` remain valid; new entries always include both.
+State updates are written to a unique temporary file in the destination
+directory, flushed, and renamed over the previous state file. Failed writes
+attempt to close and remove the temporary file while preserving the original
+error. If state cannot be saved, a warning is printed and monitoring continues
+without persisted state. Concurrent CLI runs are not locked and may overwrite
+each other's updates.
 
-Failure counts are stored per URL. A successful check resets that URL's count to zero. Missing, malformed, or unreadable status data is reported as a warning and treated as empty state. State updates use an atomic file replacement, but simultaneous CLI runs are not locked and can overwrite one another's updates.
-
-## Development
+## Development and tests
 
 ```bash
 npm run dev
 npm test
 npm run check
+npm run build
 ```
 
-- `npm run dev` runs the TypeScript source with `tsx` (a development dependency).
-- `npm test` runs a local HTTP-server smoke test, isolated persistence tests, device configuration and environment configuration tests, plus error utility and monitoring-rule tests.
+- `npm run dev` runs the TypeScript application using `tsx`.
+- `npm test` runs the local HTTP smoke test and tests for persistence,
+  configuration, validation, error utilities, and monitoring behavior. Tests
+  use temporary files and a local HTTP server; they do not depend on external
+  internet services or write to the configured log and state files.
 - `npm run check` type-checks the project without emitting files.
+- `npm run build` compiles the project to `dist/`.
 
-Tests use temporary files/directories and do not write to the project's device configuration, status file, or log directory.
+## Production
 
-## Production build and execution
-
-Compile the TypeScript source with the development dependencies installed:
+Build while development dependencies are installed, then install only runtime
+dependencies and start the compiled application:
 
 ```bash
 npm ci
 npm run build
-```
-
-The build writes the application entry point to `dist/src/index.js`. To run with production dependencies only:
-
-```bash
 npm ci --omit=dev
 npm start
 ```
 
-`npm start` runs the compiled JavaScript with Node.js; it does not require `tsx` or the TypeScript compiler. `dotenv` is a production dependency so `.env` loading also works in production.
+The production entry point is `dist/src/index.js`. Production startup uses
+Node.js directly and does not require `tsx` or the TypeScript compiler.
+`dotenv` and `zod` are runtime dependencies, so environment loading and
+validation are available in production.
 
-## Project structure
+## Project layout
 
-```text
-.env.example
-config/
-  devices.json
-src/
-  config.ts
-  index.ts
-  schemas.ts
-  services/
-    deviceConfigService.ts
-    failureTrackingService.ts
-    logService.ts
-    pingService.ts
-test/
-  config.ts
-  deviceConfig.ts
-  persistence.ts
-  smoke.ts
-  test.json
-logs/
-package.json
-tsconfig.json
-```
+- `src/config.ts` loads and validates environment configuration.
+- `src/services/` contains device configuration, HTTP monitoring, failure
+  tracking, and log persistence.
+- `src/schemas.ts` defines runtime validation for devices, logs, and state.
+- `src/utils/` contains shared error and monitoring helpers.
+- `test/` contains local smoke and unit-style tests.
+- `config/devices.json` is the default device list; `logs/` contains daily
+  logs and the default runtime state file.

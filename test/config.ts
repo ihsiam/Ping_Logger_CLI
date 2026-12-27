@@ -47,12 +47,20 @@ function run(): void {
     /REQUEST_TIMEOUT: REQUEST_TIMEOUT must be greater than 0/,
   );
   assert.throws(
+    () => createConfig({ REQUEST_TIMEOUT: "2147483648" }),
+    /REQUEST_TIMEOUT: REQUEST_TIMEOUT must not exceed 2147483647 milliseconds/,
+  );
+  assert.throws(
     () => createConfig({ FAILURE_THRESHOLD: "1.5" }),
     /FAILURE_THRESHOLD: FAILURE_THRESHOLD must be a positive integer/,
   );
   assert.throws(
     () => createConfig({ FAILURE_THRESHOLD: "0" }),
     /FAILURE_THRESHOLD: FAILURE_THRESHOLD must be a positive integer/,
+  );
+  assert.throws(
+    () => createConfig({ FAILURE_THRESHOLD: "9007199254740992" }),
+    /FAILURE_THRESHOLD: FAILURE_THRESHOLD must be a safe integer/,
   );
   for (const variable of [
     "CONFIG_PATH",

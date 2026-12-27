@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
-import { errorMessage, isFileSystemError } from "../src/utils/errors";
+import {
+  errorCode,
+  errorMessage,
+  isFileSystemError,
+} from "../src/utils/errors";
 
 function run(): void {
   assert.equal(errorMessage(new Error("standard error")), "standard error");
@@ -28,6 +32,22 @@ function run(): void {
     isFileSystemError(Object.assign(new Error("unknown code"), { code: "OTHER" })),
     false,
   );
+
+  assert.equal(errorCode(new Error("no code")), undefined);
+  assert.equal(
+    errorCode(
+      new TypeError("request failed", {
+        cause: Object.assign(new Error("DNS lookup failed"), {
+          code: "ENOTFOUND",
+        }),
+      }),
+    ),
+    "ENOTFOUND",
+  );
+  assert.equal(errorCode({ code: "invalid-code" }), undefined);
+  const cyclicError: { code: string; cause?: unknown } = { code: "EIO" };
+  cyclicError.cause = cyclicError;
+  assert.equal(errorCode(cyclicError), "EIO");
 
   console.log("Error utility tests passed.");
 }

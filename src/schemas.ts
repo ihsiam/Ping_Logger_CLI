@@ -34,7 +34,7 @@ export const DeviceSchema = z.object({
 export const LogEntrySchema = z
   .object({
     host: z.string(),
-    statusCode: z.number().int().nullable(),
+    statusCode: z.number().int().min(100).max(599).nullable(),
     ms: z.number().finite().nonnegative(),
     name: z.string().optional(),
     timestamp: z.iso.datetime().optional(),
@@ -49,7 +49,10 @@ export const LogEntrySchema = z
     },
   );
 
-export const DeviceStatusSchema = z.record(z.string(), z.number().finite());
+export const DeviceStatusSchema = z.record(
+  z.string(),
+  z.number().int().nonnegative(),
+);
 
 export type Device = z.infer<typeof DeviceSchema>;
 export type LogEntry = z.infer<typeof LogEntrySchema>;

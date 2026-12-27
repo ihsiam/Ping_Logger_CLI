@@ -42,6 +42,14 @@ async function run(): Promise<void> {
       DeviceStatusSchema.safeParse({ "https://example.test": "2" }).success,
       false,
     );
+    assert.equal(
+      DeviceStatusSchema.safeParse({ "https://example.test": -1 }).success,
+      false,
+    );
+    assert.equal(
+      DeviceStatusSchema.safeParse({ "https://example.test": 1.5 }).success,
+      false,
+    );
     assert.equal(DeviceStatusSchema.safeParse(null).success, false);
     assert.throws(() => JSON.parse("{broken"), SyntaxError);
 
@@ -150,10 +158,11 @@ async function run(): Promise<void> {
       Object.defineProperty(fs, "open", originalOpenDescriptor);
       Object.defineProperty(fs, "unlink", originalUnlinkDescriptor);
     }
-    assert.ok(
+    assert.equal(
       warnings.some((message) =>
         message.includes("Could not remove temporary state file"),
       ),
+      false,
     );
     const temporaryFiles = (
       await fs.readdir(path.dirname(atomicStatePath))
@@ -215,6 +224,24 @@ async function run(): Promise<void> {
       ),
     );
 
+    await fs.writeFile(
+      statusFilePath,
+      JSON.stringify({ "https://example.test": -1 }),
+      "utf8",
+    );
+    await trackFailures(failure, statusFilePath, 2);
+    const invalidCounterStatus: unknown = JSON.parse(
+      await fs.readFile(statusFilePath, "utf8"),
+    );
+    assert.deepEqual(invalidCounterStatus, {
+      "https://example.test": 1,
+    });
+    assert.ok(
+      warnings.some((message) =>
+        message.includes("does not contain a valid state object"),
+      ),
+    );
+
     const previousLogEntry: LogEntry = {
       host: "https://old.example.test",
       statusCode: 200,
@@ -240,6 +267,14 @@ async function run(): Promise<void> {
     assert.deepEqual(LogEntrySchema.parse(networkFailure), networkFailure);
     assert.equal(
       LogEntrySchema.safeParse({ ...newLogEntry, ms: "30" }).success,
+      false,
+    );
+    assert.equal(
+      LogEntrySchema.safeParse({ ...newLogEntry, statusCode: 99 }).success,
+      false,
+    );
+    assert.equal(
+      LogEntrySchema.safeParse({ ...newLogEntry, statusCode: 600 }).success,
       false,
     );
     assert.equal(

@@ -9,9 +9,7 @@ import {
 import { errorMessage, isFileSystemError } from "../utils/errors";
 import { isUp } from "../utils/monitoring";
 
-async function loadDeviceStatus(
-  filePath: string,
-): Promise<DeviceStatus> {
+async function loadDeviceStatus(filePath: string): Promise<DeviceStatus> {
   let fileData: string;
 
   try {
@@ -83,29 +81,8 @@ export async function writeStateAtomically(
     fileHandle = undefined;
     await fs.rename(temporaryFilePath, filePath);
   } catch (error: unknown) {
-    if (fileHandle) {
-      try {
-        await fileHandle.close();
-      } catch (closeError: unknown) {
-        console.warn(
-          `WARNING: Could not close temporary state file ${temporaryFilePath}: ${errorMessage(closeError)}`,
-        );
-      }
-    }
-
-    try {
-      await fs.unlink(temporaryFilePath);
-    } catch (cleanupError: unknown) {
-      if (
-        !isFileSystemError(cleanupError) ||
-        cleanupError.code !== "ENOENT"
-      ) {
-        console.warn(
-          `WARNING: Could not remove temporary state file ${temporaryFilePath}: ${errorMessage(cleanupError)}`,
-        );
-      }
-    }
-
+    await fileHandle?.close().catch(() => undefined);
+    await fs.unlink(temporaryFilePath).catch(() => undefined);
     throw error;
   }
 }

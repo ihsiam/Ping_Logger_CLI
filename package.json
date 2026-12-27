@@ -1,7 +1,7 @@
 {
   "name": "ping-logger-cli",
   "version": "1.0.0",
-  "description": "",
+  "description": "Monitor HTTP and HTTPS endpoints with JSON Lines logs and persistent failure tracking.",
   "main": "dist/src/index.js",
   "scripts": {
     "dev": "tsx src/index.ts",
