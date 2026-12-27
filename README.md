@@ -7,16 +7,16 @@ Ping Logger CLI checks a configured list of HTTP and HTTPS endpoints, records th
 - Node.js 18 or newer
 - npm
 
-## Install and run
+## Installation
 
 Run these commands from the project directory:
 
 ```bash
-npm install
-npm start
+npm ci
+cp .env.example .env
 ```
 
-The CLI reads devices from `config/devices.json`. For each device, it makes an HTTP request, then:
+The CLI reads devices from `config/devices.json` by default. For each device, it makes an HTTP request, then:
 
 - Appends a JSON Lines entry to `logs/YYYY-MM-DD.jsonl`.
 - Updates consecutive failure counts in `logs/device-status.json`.
@@ -35,19 +35,19 @@ Each entry in `config/devices.json` must have a non-empty `name` and an HTTP or 
 
 Invalid entries are skipped with a message on stderr. A missing configuration file or invalid JSON stops the run with an error.
 
-## Settings and output
+## Environment configuration
 
-Default paths and settings are defined in [`src/config.ts`](src/config.ts). Edit that file to change them:
+Configuration is read from the environment; an optional `.env` file in the working directory is loaded automatically. Environment variables take precedence over these defaults:
 
-| Setting | Default | Purpose |
+| Variable | Default | Purpose |
 | --- | --- | --- |
-| `configPath` | `config/devices.json` | Device list |
-| `REQUEST_TIMEOUT` | `5000` ms | Maximum time to wait for each request |
-| `FAILURE_THRESHOLD` | `3` | Consecutive failures before warning |
-| `statusFilePath` | `logs/device-status.json` | Persisted failure counts |
-| `logDirectory` | `logs/` | Daily JSON Lines logs |
+| `REQUEST_TIMEOUT` | `5000` | Maximum time to wait for each request, in milliseconds; must be positive |
+| `FAILURE_THRESHOLD` | `3` | Consecutive failures before warning; must be a positive integer |
+| `CONFIG_PATH` | `config/devices.json` | Device list path |
+| `STATUS_FILE_PATH` | `logs/device-status.json` | Persisted failure counts path |
+| `LOG_DIRECTORY` | `logs` | Directory for daily JSON Lines logs |
 
-Paths are based on the working directory from which the CLI is run; run it from the project directory to use the defaults.
+Path values must not be empty or whitespace-only. Relative paths are resolved from the working directory. Invalid values stop startup with an actionable configuration error. Copy `.env.example` to `.env` and edit the values there, or set variables in the shell. The real `.env` file is excluded from Git.
 
 ## Example output after three consecutive runs
 
@@ -76,20 +76,39 @@ Failure counts are stored per URL. A successful check resets that URL's count to
 ## Development
 
 ```bash
+npm run dev
 npm test
 npm run check
+```
+
+- `npm run dev` runs the TypeScript source with `tsx` (a development dependency).
+- `npm test` runs a local HTTP-server smoke test, isolated persistence tests, device configuration tests, and environment configuration tests.
+- `npm run check` type-checks the project without emitting files.
+
+Tests use temporary files/directories and do not write to the project's device configuration, status file, or log directory.
+
+## Production build and execution
+
+Compile the TypeScript source with the development dependencies installed:
+
+```bash
+npm ci
 npm run build
 ```
 
-- `npm test` runs a local HTTP-server smoke test, isolated persistence tests, and device configuration tests.
-- `npm run check` type-checks the project without emitting files.
-- `npm run build` compiles TypeScript into `dist/`.
+The build writes the application entry point to `dist/src/index.js`. To run with production dependencies only:
 
-Tests use temporary files/directories and do not write to the project's device configuration, status file, or log directory.
+```bash
+npm ci --omit=dev
+npm start
+```
+
+`npm start` runs the compiled JavaScript with Node.js; it does not require `tsx` or the TypeScript compiler. `dotenv` is a production dependency so `.env` loading also works in production.
 
 ## Project structure
 
 ```text
+.env.example
 config/
   devices.json
 src/
@@ -102,6 +121,7 @@ src/
     logService.ts
     pingService.ts
 test/
+  config.ts
   deviceConfig.ts
   persistence.ts
   smoke.ts
