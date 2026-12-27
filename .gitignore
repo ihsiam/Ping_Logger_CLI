@@ -1,9 +1,11 @@
 # Dependencies
 node_modules/
+dist/
 
 # Environment variables
 .env
 .env.*
+!.env.example
 
 # Keep daily logs in git, ignore runtime state and backups
 logs/device-status.json

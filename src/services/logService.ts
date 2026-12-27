@@ -1,10 +1,9 @@
-const fs = require("fs").promises;
-const path = require("path");
+import fs from "node:fs/promises";
+import path from "node:path";
+import type { LogEntry } from "../schemas";
+import { errorMessage } from "../utils/errors";
 
-const logDirectory = path.join(__dirname, "../../logs");
-
-// Generate daily JSON Lines file name
-function getLogFileName() {
+function getLogFileName(): string {
   const date = new Date();
 
   const year = date.getFullYear();
@@ -14,13 +13,14 @@ function getLogFileName() {
   return `${year}-${month}-${day}.jsonl`;
 }
 
-// Append results as JSON Lines
-async function saveLogs(
-  results,
-  filePath = path.join(logDirectory, getLogFileName()),
-) {
+export default async function saveLogs(
+  results: readonly LogEntry[],
+  logDirectory: string,
+): Promise<void> {
+  const filePath = path.join(logDirectory, getLogFileName());
   const fileName = path.basename(filePath);
   try {
+    await fs.mkdir(logDirectory, { recursive: true });
     const logContent = results
       .map((result) => JSON.stringify(result))
       .join("\n");
@@ -29,9 +29,7 @@ async function saveLogs(
     }
 
     console.log(`Logs saved successfully: ${fileName}`);
-  } catch (error) {
-    throw new Error(`Failed to save logs: ${error.message}`);
+  } catch (error: unknown) {
+    throw new Error(`Failed to save logs: ${errorMessage(error)}`);
   }
 }
-
-module.exports = saveLogs;
