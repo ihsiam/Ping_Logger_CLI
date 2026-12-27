@@ -31,11 +31,23 @@ export const DeviceSchema = z.object({
     .refine(isHttpUrl, { message: "URL must use http or https." }),
 }).strict();
 
-export const LogEntrySchema = z.object({
-  host: z.string(),
-  statusCode: z.number().int().nullable(),
-  ms: z.number().finite().nonnegative(),
-}).strict();
+export const LogEntrySchema = z
+  .object({
+    host: z.string(),
+    statusCode: z.number().int().nullable(),
+    ms: z.number().finite().nonnegative(),
+    name: z.string().optional(),
+    timestamp: z.iso.datetime().optional(),
+    error: z.string().optional(),
+  })
+  .strict()
+  .refine(
+    (entry) => entry.error === undefined || entry.statusCode === null,
+    {
+      message:
+        "Error details are only valid when no HTTP response was received.",
+    },
+  );
 
 export const DeviceStatusSchema = z.record(z.string(), z.number().finite());
 

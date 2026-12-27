@@ -1,0 +1,16 @@
+{"host":"https://github.com","name":"GitHub","statusCode":200,"ms":267,"timestamp":"2026-12-27T08:57:02.805Z"}
+{"host":"https://google.com","name":"Google","statusCode":301,"ms":397,"timestamp":"2026-12-27T08:57:02.830Z"}
+{"host":"https://nodejs.org","name":"Node.js","statusCode":307,"ms":249,"timestamp":"2026-12-27T08:57:02.831Z"}
+{"host":"https://httpbin.org/status/404","name":"HTTP 404","statusCode":404,"ms":1046,"timestamp":"2026-12-27T08:57:02.831Z"}
+{"host":"https://httpbin.org/status/500","name":"HTTP 500","statusCode":500,"ms":1044,"timestamp":"2026-12-27T08:57:02.832Z"}
+{"host":"https://httpbin.org/delay/10","name":"Request Timeout","statusCode":null,"ms":5004,"timestamp":"2026-12-27T08:57:02.833Z","error":"timeout"}
+{"host":"https://this-domain-should-not-exist-123456789.com","name":"DNS Failure","statusCode":null,"ms":384,"timestamp":"2026-12-27T08:57:02.833Z","error":"ENOTFOUND"}
+{"host":"http://127.0.0.1:9999","name":"Connection Failure","statusCode":null,"ms":7,"timestamp":"2026-12-27T08:57:02.834Z","error":"ECONNREFUSED"}
+{"host":"https://github.com","name":"GitHub","statusCode":200,"ms":260,"timestamp":"2026-12-27T08:57:31.662Z"}
+{"host":"https://google.com","name":"Google","statusCode":301,"ms":351,"timestamp":"2026-12-27T08:57:31.693Z"}
+{"host":"https://nodejs.org","name":"Node.js","statusCode":307,"ms":114,"timestamp":"2026-12-27T08:57:31.694Z"}
+{"host":"https://httpbin.org/status/404","name":"HTTP 404","statusCode":404,"ms":1104,"timestamp":"2026-12-27T08:57:31.695Z"}
+{"host":"https://httpbin.org/status/500","name":"HTTP 500","statusCode":500,"ms":776,"timestamp":"2026-12-27T08:57:31.695Z"}
+{"host":"https://httpbin.org/delay/10","name":"Request Timeout","statusCode":null,"ms":5001,"timestamp":"2026-12-27T08:57:31.696Z","error":"timeout"}
+{"host":"https://this-domain-should-not-exist-123456789.com","name":"DNS Failure","statusCode":null,"ms":191,"timestamp":"2026-12-27T08:57:31.697Z","error":"ENOTFOUND"}
+{"host":"http://127.0.0.1:9999","name":"Connection Failure","statusCode":null,"ms":3,"timestamp":"2026-12-27T08:57:31.697Z","error":"ECONNREFUSED"}

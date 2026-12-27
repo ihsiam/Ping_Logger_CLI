@@ -222,16 +222,40 @@ async function run(): Promise<void> {
     };
     const newLogEntry: LogEntry = {
       host: "https://new.example.test",
+      name: "New endpoint",
       statusCode: 500,
       ms: 30,
+      timestamp: "2026-12-27T06:00:00.000Z",
+    };
+    const networkFailure: LogEntry = {
+      host: "https://failure.example.test",
+      name: "Failure endpoint",
+      statusCode: null,
+      ms: 12,
+      timestamp: "2026-12-27T06:00:01.000Z",
+      error: "ECONNREFUSED",
     };
     assert.deepEqual(LogEntrySchema.parse(newLogEntry), newLogEntry);
+    assert.deepEqual(LogEntrySchema.parse(previousLogEntry), previousLogEntry);
+    assert.deepEqual(LogEntrySchema.parse(networkFailure), networkFailure);
     assert.equal(
       LogEntrySchema.safeParse({ ...newLogEntry, ms: "30" }).success,
       false,
     );
+    assert.equal(
+      LogEntrySchema.safeParse({
+        ...newLogEntry,
+        timestamp: "not a timestamp",
+      }).success,
+      false,
+    );
+    assert.equal(
+      LogEntrySchema.safeParse({ ...newLogEntry, error: "ECONNREFUSED" })
+        .success,
+      false,
+    );
     await saveLogs([previousLogEntry], logDirectory);
-    await saveLogs([newLogEntry], logDirectory);
+    await saveLogs([newLogEntry, networkFailure], logDirectory);
 
     const [logFileName] = await fs.readdir(logDirectory);
     assert.ok(logFileName);
@@ -240,7 +264,11 @@ async function run(): Promise<void> {
       .trim()
       .split("\n")
       .map((line) => JSON.parse(line) as unknown);
-    assert.deepEqual(logEntries, [previousLogEntry, newLogEntry]);
+    assert.deepEqual(logEntries, [
+      previousLogEntry,
+      newLogEntry,
+      networkFailure,
+    ]);
   } finally {
     console.warn = originalWarn;
     console.error = originalError;

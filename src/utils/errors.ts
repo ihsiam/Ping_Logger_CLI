@@ -10,6 +10,31 @@ export function errorMessage(error: unknown): string {
   }
 }
 
+export function errorCode(error: unknown): string | undefined {
+  const seen = new Set<unknown>();
+  let current: unknown = error;
+
+  while (
+    typeof current === "object" &&
+    current !== null &&
+    !seen.has(current)
+  ) {
+    seen.add(current);
+
+    if (
+      "code" in current &&
+      typeof current.code === "string" &&
+      /^[A-Z][A-Z0-9_]{0,63}$/.test(current.code)
+    ) {
+      return current.code;
+    }
+
+    current = "cause" in current ? current.cause : undefined;
+  }
+
+  return undefined;
+}
+
 export function isFileSystemError(
   error: unknown,
 ): error is Error & { code: string } {

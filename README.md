@@ -62,14 +62,14 @@ WARNING: https://this-domain-should-not-exist-123456789.com has failed 3 consecu
 WARNING: http://127.0.0.1:9999 has failed 3 consecutive checks!
 ```
 
-Each log line is a JSON object with the endpoint (`host`), HTTP status (`statusCode`), and duration in milliseconds (`ms`):
+Each log line is a JSON object with the endpoint URL (`host`), configured device name (`name`), HTTP status (`statusCode`), duration in milliseconds (`ms`), and the check start time (`timestamp`):
 
 ```jsonl
-{"host":"https://github.com","statusCode":200,"ms":288}
-{"host":"https://example.invalid","statusCode":null,"ms":5001}
+{"host":"https://github.com","name":"GitHub","statusCode":200,"ms":288,"timestamp":"2026-12-21T12:00:00.000Z"}
+{"host":"https://example.invalid","name":"Unavailable service","statusCode":null,"ms":5001,"timestamp":"2026-12-21T12:00:05.000Z","error":"timeout"}
 ```
 
-`statusCode` is `null` when no response is received, including a timeout or connection failure. HTTP statuses from 200 through 399 count as success; other statuses count as failures.
+`statusCode` is `null` when no HTTP response is received. Those entries include an `error` value such as `timeout`, `ECONNREFUSED`, `ENOTFOUND`, or `network_error`; HTTP responses do not include an error value. Requests do not follow redirects, so the configured URL's original 3xx response is recorded. HTTP statuses from 200 through 399 count as success; other statuses count as failures. Historical log lines without `name` or `timestamp` remain valid; new entries always include both.
 
 Failure counts are stored per URL. A successful check resets that URL's count to zero. Missing, malformed, or unreadable status data is reported as a warning and treated as empty state. State updates use an atomic file replacement, but simultaneous CLI runs are not locked and can overwrite one another's updates.
 
