@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { LogEntry } from "../schemas";
+import { errorMessage } from "../utils/errors";
 
 function getLogFileName(): string {
   const date = new Date();
@@ -29,7 +30,6 @@ export default async function saveLogs(
 
     console.log(`Logs saved successfully: ${fileName}`);
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : String(error);
-    throw new Error(`Failed to save logs: ${message}`);
+    throw new Error(`Failed to save logs: ${errorMessage(error)}`);
   }
 }

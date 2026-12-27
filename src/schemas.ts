@@ -37,5 +37,8 @@ export const LogEntrySchema = z.object({
   ms: z.number().finite().nonnegative(),
 }).strict();
 
+export const DeviceStatusSchema = z.record(z.string(), z.number().finite());
+
 export type Device = z.infer<typeof DeviceSchema>;
 export type LogEntry = z.infer<typeof LogEntrySchema>;
+export type DeviceStatus = z.infer<typeof DeviceStatusSchema>;

@@ -1,41 +1,17 @@
 import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
-import type { LogEntry } from "../schemas";
-
-interface AtomicWriteError extends Error {
-  code?: string;
-  closeError?: unknown;
-  cleanupError?: unknown;
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
-function isFileSystemError(error: unknown): error is Error & { code: string } {
-  return (
-    error instanceof Error &&
-    "code" in error &&
-    typeof error.code === "string" &&
-    /^E[A-Z0-9]+$/.test(error.code)
-  );
-}
-
-function isDeviceStatus(value: unknown): value is Record<string, number> {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    !Array.isArray(value) &&
-    Object.values(value).every(
-      (count) => typeof count === "number" && Number.isFinite(count),
-    )
-  );
-}
+import {
+  DeviceStatusSchema,
+  type DeviceStatus,
+  type LogEntry,
+} from "../schemas";
+import { errorMessage, isFileSystemError } from "../utils/errors";
+import { isUp } from "../utils/monitoring";
 
 async function loadDeviceStatus(
   filePath: string,
-): Promise<Record<string, number>> {
+): Promise<DeviceStatus> {
   let fileData: string;
 
   try {
@@ -76,19 +52,20 @@ async function loadDeviceStatus(
     return {};
   }
 
-  if (!isDeviceStatus(deviceStatus)) {
+  const parsedStatus = DeviceStatusSchema.safeParse(deviceStatus);
+  if (!parsedStatus.success) {
     console.warn(
       `WARNING: Device status file ${filePath} does not contain a valid state object. Starting with empty state.`,
     );
     return {};
   }
 
-  return deviceStatus;
+  return parsedStatus.data;
 }
 
-async function writeStateAtomically(
+export async function writeStateAtomically(
   filePath: string,
-  deviceStatus: Record<string, number>,
+  deviceStatus: DeviceStatus,
 ): Promise<void> {
   const content = JSON.stringify(deviceStatus, null, 2);
   const temporaryFilePath = path.join(
@@ -106,38 +83,30 @@ async function writeStateAtomically(
     fileHandle = undefined;
     await fs.rename(temporaryFilePath, filePath);
   } catch (error: unknown) {
-    let closeError: unknown;
-    let cleanupError: unknown;
     if (fileHandle) {
       try {
         await fileHandle.close();
-      } catch (caughtCloseError: unknown) {
-        closeError = caughtCloseError;
+      } catch (closeError: unknown) {
+        console.warn(
+          `WARNING: Could not close temporary state file ${temporaryFilePath}: ${errorMessage(closeError)}`,
+        );
       }
     }
 
     try {
       await fs.unlink(temporaryFilePath);
-    } catch (caughtCleanupError: unknown) {
+    } catch (cleanupError: unknown) {
       if (
-        !isFileSystemError(caughtCleanupError) ||
-        caughtCleanupError.code !== "ENOENT"
+        !isFileSystemError(cleanupError) ||
+        cleanupError.code !== "ENOENT"
       ) {
-        cleanupError = caughtCleanupError;
+        console.warn(
+          `WARNING: Could not remove temporary state file ${temporaryFilePath}: ${errorMessage(cleanupError)}`,
+        );
       }
     }
 
-    const writeError: AtomicWriteError = new Error(errorMessage(error));
-    if (isFileSystemError(error)) {
-      writeError.code = error.code;
-    }
-    if (closeError !== undefined) {
-      writeError.closeError = closeError;
-    }
-    if (cleanupError !== undefined) {
-      writeError.cleanupError = cleanupError;
-    }
-    throw writeError;
+    throw error;
   }
 }
 
@@ -146,17 +115,12 @@ export default async function trackFailures(
   filePath: string,
   failureThreshold: number,
 ): Promise<void> {
-  let deviceStatus: Record<string, number>;
+  let deviceStatus: DeviceStatus;
   try {
     deviceStatus = await loadDeviceStatus(filePath);
 
     for (const result of results) {
-      const isSuccess =
-        result.statusCode !== null &&
-        result.statusCode >= 200 &&
-        result.statusCode < 400;
-
-      if (isSuccess) {
+      if (isUp(result.statusCode)) {
         deviceStatus[result.host] = 0;
       } else {
         const failureCount = (deviceStatus[result.host] || 0) + 1;
@@ -170,30 +134,23 @@ export default async function trackFailures(
       }
     }
   } catch (error: unknown) {
-    throw new Error(`Failed to track device failures: ${errorMessage(error)}`);
+    throw new Error(`Failed to track device failures: ${errorMessage(error)}`, {
+      cause: error,
+    });
   }
 
   try {
     await writeStateAtomically(filePath, deviceStatus);
   } catch (error: unknown) {
     if (isFileSystemError(error)) {
-      const closeError = "closeError" in error ? error.closeError : undefined;
-      const cleanupError =
-        "cleanupError" in error ? error.cleanupError : undefined;
-      const cleanupDetails = [closeError, cleanupError]
-        .filter((detail): detail is Error => detail instanceof Error)
-        .map((detail) => detail.message)
-        .join("; ");
       console.warn(
-        `WARNING: Could not save device status to ${filePath}: ${error.message}. ${
-          cleanupDetails
-            ? `Temporary-file cleanup issue: ${cleanupDetails}. `
-            : ""
-        }Monitoring will continue without persisting state.`,
+        `WARNING: Could not save device status to ${filePath}: ${error.message}. Monitoring will continue without persisting state.`,
       );
       return;
     }
 
-    throw new Error(`Failed to track device failures: ${errorMessage(error)}`);
+    throw new Error(`Failed to track device failures: ${errorMessage(error)}`, {
+      cause: error,
+    });
   }
 }

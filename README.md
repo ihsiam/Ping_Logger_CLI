@@ -82,7 +82,7 @@ npm run check
 ```
 
 - `npm run dev` runs the TypeScript source with `tsx` (a development dependency).
-- `npm test` runs a local HTTP-server smoke test, isolated persistence tests, device configuration tests, and environment configuration tests.
+- `npm test` runs a local HTTP-server smoke test, isolated persistence tests, device configuration and environment configuration tests, plus error utility and monitoring-rule tests.
 - `npm run check` type-checks the project without emitting files.
 
 Tests use temporary files/directories and do not write to the project's device configuration, status file, or log directory.

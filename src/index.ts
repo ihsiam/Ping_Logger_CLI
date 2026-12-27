@@ -3,6 +3,7 @@ import loadDevices from "./services/deviceConfigService";
 import trackFailures from "./services/failureTrackingService";
 import saveLogs from "./services/logService";
 import pingDevices from "./services/pingService";
+import { errorMessage } from "./utils/errors";
 
 export async function main(appConfig: AppConfig = config): Promise<void> {
   try {
@@ -16,7 +17,7 @@ export async function main(appConfig: AppConfig = config): Promise<void> {
     );
     await saveLogs(results, appConfig.logDirectory);
   } catch (error: unknown) {
-    console.error(error instanceof Error ? error.message : String(error));
+    console.error(errorMessage(error));
     process.exitCode = 1;
   }
 }

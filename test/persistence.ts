@@ -3,8 +3,14 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import saveLogs from "../src/services/logService";
-import trackFailures from "../src/services/failureTrackingService";
-import { LogEntrySchema, type LogEntry } from "../src/schemas";
+import trackFailures, {
+  writeStateAtomically,
+} from "../src/services/failureTrackingService";
+import {
+  DeviceStatusSchema,
+  LogEntrySchema,
+  type LogEntry,
+} from "../src/schemas";
 
 async function run(): Promise<void> {
   const temporaryDirectory = await fs.mkdtemp(
@@ -16,6 +22,7 @@ async function run(): Promise<void> {
     "device-status.json",
   );
   const logDirectory = path.join(temporaryDirectory, "custom-logs");
+  const atomicStatePath = path.join(temporaryDirectory, "atomic", "state.json");
   const originalWarn = console.warn;
   const originalError = console.error;
   const warnings: string[] = [];
@@ -25,6 +32,137 @@ async function run(): Promise<void> {
   console.error = (message: string) => errors.push(message);
 
   try {
+    assert.deepEqual(
+      DeviceStatusSchema.parse({ "https://example.test": 2 }),
+      { "https://example.test": 2 },
+    );
+    assert.deepEqual(DeviceStatusSchema.parse({}), {});
+    assert.equal(DeviceStatusSchema.safeParse(undefined).success, false);
+    assert.equal(
+      DeviceStatusSchema.safeParse({ "https://example.test": "2" }).success,
+      false,
+    );
+    assert.equal(DeviceStatusSchema.safeParse(null).success, false);
+    assert.throws(() => JSON.parse("{broken"), SyntaxError);
+
+    await writeStateAtomically(atomicStatePath, { first: 1 });
+    await writeStateAtomically(atomicStatePath, { second: 2 });
+    assert.deepEqual(
+      JSON.parse(await fs.readFile(atomicStatePath, "utf8")),
+      { second: 2 },
+    );
+
+    const originalRenameDescriptor = Object.getOwnPropertyDescriptor(
+      fs,
+      "rename",
+    );
+    assert.ok(originalRenameDescriptor);
+    const renameError = new Error("simulated rename failure");
+    try {
+      Object.defineProperty(fs, "rename", {
+        configurable: true,
+        value: async () => {
+          throw renameError;
+        },
+      });
+      await assert.rejects(
+        writeStateAtomically(atomicStatePath, { third: 3 }),
+        (error: unknown) => error === renameError,
+      );
+    } finally {
+      Object.defineProperty(fs, "rename", originalRenameDescriptor);
+    }
+    assert.deepEqual(
+      JSON.parse(await fs.readFile(atomicStatePath, "utf8")),
+      { second: 2 },
+    );
+    assert.deepEqual(
+      (await fs.readdir(path.dirname(atomicStatePath))).filter((name) =>
+        name.endsWith(".tmp"),
+      ),
+      [],
+    );
+
+    const originalOpenDescriptor = Object.getOwnPropertyDescriptor(fs, "open");
+    assert.ok(originalOpenDescriptor);
+    const originalOpen = fs.open;
+    const writeError = new Error("simulated write failure");
+    try {
+      Object.defineProperty(fs, "open", {
+        configurable: true,
+        value: async (filePath: string, flags: string) => {
+          const handle = await originalOpen(filePath, flags);
+          Object.defineProperty(handle, "writeFile", {
+            configurable: true,
+            value: async () => {
+              throw writeError;
+            },
+          });
+          return handle;
+        },
+      });
+      await assert.rejects(
+        writeStateAtomically(atomicStatePath, { fourth: 4 }),
+        (error: unknown) => error === writeError,
+      );
+    } finally {
+      Object.defineProperty(fs, "open", originalOpenDescriptor);
+    }
+    assert.deepEqual(
+      (await fs.readdir(path.dirname(atomicStatePath))).filter((name) =>
+        name.endsWith(".tmp"),
+      ),
+      [],
+    );
+
+    const originalUnlinkDescriptor = Object.getOwnPropertyDescriptor(
+      fs,
+      "unlink",
+    );
+    assert.ok(originalUnlinkDescriptor);
+    const cleanupError = new Error("simulated cleanup failure");
+    const secondWriteError = new Error("simulated second write failure");
+    try {
+      Object.defineProperty(fs, "open", {
+        configurable: true,
+        value: async (filePath: string, flags: string) => {
+          const handle = await originalOpen(filePath, flags);
+          Object.defineProperty(handle, "writeFile", {
+            configurable: true,
+            value: async () => {
+              throw secondWriteError;
+            },
+          });
+          return handle;
+        },
+      });
+      Object.defineProperty(fs, "unlink", {
+        configurable: true,
+        value: async () => {
+          throw cleanupError;
+        },
+      });
+      await assert.rejects(
+        writeStateAtomically(atomicStatePath, { fifth: 5 }),
+        (error: unknown) => error === secondWriteError,
+      );
+    } finally {
+      Object.defineProperty(fs, "open", originalOpenDescriptor);
+      Object.defineProperty(fs, "unlink", originalUnlinkDescriptor);
+    }
+    assert.ok(
+      warnings.some((message) =>
+        message.includes("Could not remove temporary state file"),
+      ),
+    );
+    const temporaryFiles = (
+      await fs.readdir(path.dirname(atomicStatePath))
+    ).filter((name) => name.endsWith(".tmp"));
+    assert.equal(temporaryFiles.length, 1);
+    for (const temporaryFile of temporaryFiles) {
+      await fs.unlink(path.join(path.dirname(atomicStatePath), temporaryFile));
+    }
+
     const failure = [{ host: "https://example.test", statusCode: 500 }];
 
     await trackFailures(failure, statusFilePath, 2);
@@ -55,7 +193,27 @@ async function run(): Promise<void> {
     assert.deepEqual(secondSavedStatus, {
       "https://example.test": 1,
     });
-    assert.equal(warnings.length, 1);
+    assert.ok(
+      warnings.some((message) => message.includes("contains invalid JSON")),
+    );
+
+    await fs.writeFile(
+      statusFilePath,
+      JSON.stringify({ host: "invalid" }),
+      "utf8",
+    );
+    await trackFailures(failure, statusFilePath, 2);
+    const recoveredStatus: unknown = JSON.parse(
+      await fs.readFile(statusFilePath, "utf8"),
+    );
+    assert.deepEqual(recoveredStatus, {
+      "https://example.test": 1,
+    });
+    assert.ok(
+      warnings.some((message) =>
+        message.includes("does not contain a valid state object"),
+      ),
+    );
 
     const previousLogEntry: LogEntry = {
       host: "https://old.example.test",

@@ -8,7 +8,7 @@
     "build": "tsc",
     "check": "tsc --noEmit",
     "start": "node dist/src/index.js",
-    "test": "tsx test/smoke.ts && tsx test/persistence.ts && tsx test/deviceConfig.ts && tsx test/config.ts"
+    "test": "tsx test/smoke.ts && tsx test/persistence.ts && tsx test/deviceConfig.ts && tsx test/config.ts && tsx test/errors.ts && tsx test/monitoring.ts"
   },
   "engines": {
     "node": ">=18"

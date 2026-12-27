@@ -1,19 +1,6 @@
 import fs from "node:fs";
 import { DeviceSchema, type Device } from "../schemas";
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
-function isFileSystemError(
-  error: unknown,
-): error is Error & { code: string } {
-  return (
-    error instanceof Error &&
-    "code" in error &&
-    typeof error.code === "string"
-  );
-}
+import { errorMessage, isFileSystemError } from "../utils/errors";
 
 function describeDeviceError(device: unknown, message: string): string {
   if (
