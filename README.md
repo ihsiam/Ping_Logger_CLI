@@ -116,6 +116,9 @@ Logs saved successfully: 2026-12-27.jsonl
 
 ## Development and tests
 
+Run the application in development mode, execute the test suite, and run the
+project checks from the project directory:
+
 ```bash
 npm run dev
 npm test
@@ -124,12 +127,33 @@ npm run build
 ```
 
 - `npm run dev` runs the TypeScript application using `tsx`.
-- `npm test` runs the local HTTP smoke test and tests for persistence,
-  configuration, validation, error utilities, and monitoring behavior. Tests
-  use temporary files and a local HTTP server; they do not depend on external
-  internet services or write to the configured log and state files.
+- `npm test` runs all six test files:
+  - `test/smoke.ts` — exercises successful responses, server failures, and
+    timeouts against a local HTTP server using `test/test.json`.
+  - `test/persistence.ts` — checks log and failure-state persistence.
+  - `test/deviceConfig.ts` — checks device configuration loading and
+    validation.
+  - `test/config.ts` — checks environment configuration and validation.
+  - `test/errors.ts` — checks shared error formatting and handling.
+  - `test/monitoring.ts` — checks monitoring rules and failure-threshold
+    behavior.
+- The tests use a local HTTP server and temporary files. They do not depend on
+  external internet services or write to the configured log and state files.
 - `npm run check` type-checks the project without emitting files.
 - `npm run build` compiles the project to `dist/`.
+
+Latest test run (2026-12-29):
+
+```text
+Smoke test passed: success, failure, and timeout paths work.
+Logs saved successfully: 2026-12-29.jsonl
+Logs saved successfully: 2026-12-29.jsonl
+Persistence tests passed.
+Device configuration tests passed.
+Environment configuration tests passed.
+Error utility tests passed.
+Monitoring rule tests passed.
+```
 
 ## Production
 
@@ -151,40 +175,35 @@ validation are available in production.
 ## Project layout
 
 ```text
-.
-|-- .env.example
-|-- .gitignore
-|-- README.md
-|-- package.json
-|-- package-lock.json
-|-- tsconfig.json
-|-- config/
-|   `-- devices.json
-|-- logs/
-|   |-- 2026-12-21.jsonl
-|   |-- 2026-12-23.jsonl
-|   |-- 2026-12-27.jsonl
-|   `-- device-status.json
-|-- src/
-|   |-- config.ts
-|   |-- index.ts
-|   |-- schemas.ts
-|   |-- services/
-|   |   |-- deviceConfigService.ts
-|   |   |-- failureTrackingService.ts
-|   |   |-- logService.ts
-|   |   `-- pingService.ts
-|   `-- utils/
-|       |-- errors.ts
-|       `-- monitoring.ts
-`-- test/
-    |-- config.ts
-    |-- deviceConfig.ts
-    |-- errors.ts
-    |-- monitoring.ts
-    |-- persistence.ts
-    |-- smoke.ts
-    `-- test.json
+Ping Logger CLI/
+├── .env.example              # Template for environment variables
+├── .gitignore                # Git ignore rules
+├── README.md                 # Project documentation
+├── package.json              # Scripts and dependencies
+├── package-lock.json         # Dependency lock file
+├── tsconfig.json             # TypeScript compiler configuration
+├── config/
+│   └── devices.json          # Configured HTTP and HTTPS monitoring targets
+├── src/
+│   ├── config.ts             # Environment loading and validation
+│   ├── index.ts              # Application entry point
+│   ├── schemas.ts            # Zod schemas for configuration and devices
+│   ├── services/
+│   │   ├── deviceConfigService.ts     # Loads and validates device configuration
+│   │   ├── failureTrackingService.ts  # Tracks and persists consecutive failures
+│   │   ├── logService.ts              # Writes daily JSON Lines records
+│   │   └── pingService.ts             # Sends endpoint requests and handles results
+│   └── utils/
+│       ├── errors.ts         # Shared error formatting and handling
+│       └── monitoring.ts     # Monitoring helpers
+└── test/                     # Local smoke and unit-style tests
+    ├── config.ts             # Environment configuration tests
+    ├── deviceConfig.ts       # Device configuration tests
+    ├── errors.ts             # Error utility tests
+    ├── monitoring.ts         # Monitoring behavior tests
+    ├── persistence.ts        # Log and state persistence tests
+    ├── smoke.ts              # Local HTTP server smoke test
+    └── test.json             # Smoke test device configuration
 ```
 
 ## Self-Evaluation — Ping Logger CLI
@@ -195,7 +214,7 @@ validation are available in production.
 | D2 Code Quality & Architecture           | 4           | [main()](src/index.ts) delegates to extracted configuration, device, ping, failure, and log services; the implementation is separated across [src/services/](src/services/) and uses meaningful names and pure helpers such as [monitoring.ts](src/utils/monitoring.ts).                                                                                                                                                                                |
 | D3 Validation, Security & Error Handling | 4           | [schemas.ts](src/schemas.ts) rejects malformed or non-HTTP URLs, [deviceConfigService.ts](src/services/deviceConfigService.ts) returns clear configuration errors, [pingService.ts](src/services/pingService.ts) applies an abort timeout, and [config.ts](src/config.ts) validates environment values.                                                                                                                                                 |
 | D4 Developer Experience                  | 4           | [package.json](package.json) declares Node.js `>=18` and a `npm start` script, [README.md](#installation) provides setup and execution instructions, and [Example output](#example-output) shows a successful command run with failure warnings and the log destination.                                                                                                                                                                                |
-| D5 Testing & Observability               | 4           | The repository has multiple merged PRs and commits (including merged PRs #1–#12), [Example output](#example-output) demonstrates a manual run, and the [smoke test](test/smoke.ts) uses [test.json](test/test.json) to exercise success, server failure, timeout, and connection-failure paths. The [daily log](logs/2026-12-27.jsonl) also provides observable run output.                                                                             |
+| D5 Testing & Observability               | 4           | [npm test](#development-and-tests) runs six test files covering smoke-test success, failure, and timeout paths, persistence, device configuration, environment configuration, error utilities, and monitoring rules. The [smoke test](test/smoke.ts) uses the [test.json](test/test.json) fixture to exercise successful and failed request paths. The README includes the successful test output from the 2026-12-29 test run.                         |
 
 **Total:** 19/20 (ship bar: 15, with no dimension below 3)
 
